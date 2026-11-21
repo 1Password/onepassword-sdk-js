@@ -46,6 +46,36 @@ const githubOidcFetcher = async (audience) => {
   return value;
 };
 
+// Needs no secrets: the SDK core reads the provider key, then calls the fetcher, which
+// rejects, so the core stops there. A configuration the core doesn't read as a workload
+// configuration fails before the fetcher is called.
+test("the SDK core accepts a workload identity configuration and calls the OIDC fetcher", async () => {
+  const providerKey = {
+    ver: 1,
+    typ: "workload_identity_provider_key",
+    key: "aa".repeat(32),
+    path: "//localhost:1/accounts/ACCOUNT/workload-identity-providers/PROVIDER",
+  };
+  const audiences = [];
+
+  await expect(
+    createClient({
+      oidcFetcher: async (audience) => {
+        audiences.push(audience);
+        throw new Error("no OIDC token in this test");
+      },
+      workloadDetails: {
+        workloadUuid: "00000000-0000-0000-0000-000000000000",
+        customerManagedSecret:
+          "ops_" + unpad(Buffer.from(JSON.stringify(providerKey)).toString("base64")),
+      },
+      integrationName: "Integration_Test_JS",
+      integrationVersion: DEFAULT_INTEGRATION_VERSION,
+    }),
+  ).rejects.toThrow(/OIDC token fetcher failed/);
+  expect(audiences).toEqual(["localhost:1"]);
+});
+
 testWorkloadIdentity("the runner mints an OIDC token", async () => {
   const token = await githubOidcFetcher("test-audience");
 

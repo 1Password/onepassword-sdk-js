@@ -79,6 +79,18 @@ test("createClient throws when oidcFetcher is set without workloadDetails", asyn
   ).rejects.toThrow(/`workloadDetails`/);
 });
 
+test("createClient throws when both auth and oidcFetcher are provided", async () => {
+  await expect(
+    callsToCore({
+      auth: "ops_token",
+      oidcFetcher: async () => "token",
+      workloadDetails: { customerManagedSecret: "ops_secret", workloadUuid: "workload-uuid" },
+      integrationName: "test integration",
+      integrationVersion: "v1",
+    }),
+  ).rejects.toThrow(/not both/);
+});
+
 test("a service account client sends the core its configuration", async () => {
   expect(
     await callsToCore({
@@ -120,6 +132,24 @@ test("a desktop app client sends the desktop app its configuration", async () =>
     requests.map(({ kind, payload }) => [kind, Buffer.from(payload, "base64").toString()]),
   ).toEqual([
     ["init_client", `{"serviceAccountToken":"","accountName":"my-account",${clientFields}}`],
+  ]);
+});
+
+test("a workload identity client sends the core only the workload configuration", async () => {
+  // The core reads a configuration that also has the service account fields as a service
+  // account configuration, and rejects it for having no token.
+  expect(
+    await callsToCore({
+      oidcFetcher: async () => "token",
+      workloadDetails: { customerManagedSecret: "ops_secret", workloadUuid: "workload-uuid" },
+      integrationName: "test integration",
+      integrationVersion: "v1",
+    }),
+  ).toEqual([
+    [
+      "initClientOidc",
+      '{"integrationName":"test integration","integrationVersion":"v1","workloadDetails":{"customerManagedSecret":"ops_secret","workloadUuid":"workload-uuid"}}',
+    ],
   ]);
 });
 

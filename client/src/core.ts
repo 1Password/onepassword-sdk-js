@@ -55,7 +55,16 @@ export interface ClientAuthConfig {
 
   serviceAccountToken?: string; // only used when service account token auth is selected
   accountName?: string; // only used when desktop auth is selected
-  workloadDetails?: WorkloadDetails; // only used when workload/OIDC auth is selected
+}
+
+/**
+ *  Wraps the configuration sent to the SDK core to allocate a client that authenticates with workload identity (OIDC).
+ *  It has no service account fields: the SDK core reads a configuration that has them as a service account configuration.
+ */
+export interface WorkloadAuthConfig {
+  integrationName: string;
+  integrationVersion: string;
+  workloadDetails: WorkloadDetails;
 }
 
 /**
@@ -155,7 +164,7 @@ export class SharedCore {
   }
 
   public async initClientOidc(
-    config: ClientAuthConfig,
+    config: WorkloadAuthConfig,
     fetcher: (audience: string) => Promise<string>,
   ): Promise<string> {
     const serializedConfig = JSON.stringify(config);
