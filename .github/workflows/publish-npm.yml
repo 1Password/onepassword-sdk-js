@@ -87,11 +87,6 @@ jobs:
           node -e 'const [a,b]=process.argv[1].split(".").map(Number); process.exit(a>11||(a===11&&b>=21)?0:1)' "$v" \
             || { echo "::error::npm $v is too old for trusted publishing with dist-tag (need >= 11.21.0)"; exit 1; }
 
-      # The repo's .npmrc points npm at ${NPM_TOKEN} for the local release script.
-      # Remove it here so npm authenticates with the job's OIDC token only.
-      - name: Drop token-based .npmrc
-        run: rm -f .npmrc
-
       # client/src/version.ts is the source of truth, as in release.sh. This workflow
       # doesn't bump versions itself, so the package.json versions must already match.
       - name: Resolve and check versions
