@@ -155,5 +155,6 @@ echo "Release has been prepared..
 Make sure to double check version/build numbers in their appropriate files
 (client/src/version.ts and the client, wasm, and examples package.json files) and
 changelog is correctly filled out.
-Once confirmed, run 'npm run release or npm run no-core-release' depending to release the SDK!"
+Once confirmed, open a PR, merge it, and run the \"Publish to npm (trusted publishing)\"
+workflow to release the SDK (see client/release/README.md)."
 

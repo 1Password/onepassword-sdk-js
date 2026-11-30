@@ -2,13 +2,12 @@
 # Publish step for .github/workflows/publish-npm.yml, run once in wasm/ for
 # @1password/sdk-core and once in client/ for @1password/sdk.
 #
-# It runs the same npm commands as client/release/scripts/release.sh
-# (`npm publish --tag <channel>`, then for stable `npm dist-tag add <pkg>@<version> latest`),
-# but none of that script's version bumps, prompts, or git/GitHub release steps, so it can
-# run unattended in CI with trusted publishing.
+# Runs `npm publish --tag <channel>`, then for stable `npm dist-tag add <pkg>@<version> latest`.
+# It doesn't bump versions or create the git tag and GitHub release; those come from the
+# release PR and the workflow's release job.
 #
-# Skips the publish if the version is already on npm (for example, released with the
-# local script, or a re-run after a partial failure), so the workflow is safe to re-run.
+# Skips the publish if the version is already on npm (for example, a re-run after a
+# partial failure), so the workflow is safe to re-run.
 #
 # Usage: npm-publish-if-new.sh <package-name> <version>
 # Env:   CHANNEL (beta|stable), DRY_RUN (true|false)

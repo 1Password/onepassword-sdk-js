@@ -8,9 +8,7 @@
     "prettier": "prettier --check 'src/*.ts'",
     "prettier-fix": "prettier --write 'src/*.ts'",
     "eslint": "eslint -c .eslintrc.json 'src/*.ts'",
-    "prepare": "rm -rf ./dist && npm run build",
-    "publish-test": "cp ../README.md . && npm publish --tag \"${RELEASE_CHANNEL:-beta}\" --dry-run && rm ./README.md",
-    "publish-prod": "cp ../README.md . && npm publish --tag \"${RELEASE_CHANNEL:-beta}\" && rm ./README.md"
+    "prepare": "rm -rf ./dist && npm run build"
   },
   "author": "1Password",
   "license": "MIT",

@@ -1,9 +1,8 @@
 name: Publish to npm (trusted publishing)
 
-# Opt-in alternative to the local release script (`npm run release*`, see
-# client/release/README.md). The script keeps working with NPM_TOKEN; this workflow
-# publishes the same packages with npm trusted publishing (OIDC) instead, so no npm
-# token is involved.
+# Publishes @1password/sdk-core and @1password/sdk to npm with npm trusted publishing
+# (OIDC), so no npm token is involved. This is the only way the packages are published;
+# see client/release/README.md.
 #
 # The trusted publishers for @1password/sdk-core and @1password/sdk on npmjs.com are
 # bound to this file (publish-npm.yml) and the `onepassword-sdk-js` environment;
@@ -30,7 +29,7 @@ on:
           - stable
         required: true
       publish_core:
-        description: Also publish @1password/sdk-core (like `npm run release` vs `release-no-core`)
+        description: Also publish @1password/sdk-core (if the SDK core has been updated)
         type: boolean
         default: false
       dry_run:
@@ -87,8 +86,8 @@ jobs:
           node -e 'const [a,b]=process.argv[1].split(".").map(Number); process.exit(a>11||(a===11&&b>=21)?0:1)' "$v" \
             || { echo "::error::npm $v is too old for trusted publishing with dist-tag (need >= 11.21.0)"; exit 1; }
 
-      # client/src/version.ts is the source of truth, as in release.sh. This workflow
-      # doesn't bump versions itself, so the package.json versions must already match.
+      # client/src/version.ts is the source of truth. This workflow doesn't bump versions
+      # itself, so the package.json versions must already match.
       - name: Resolve and check versions
         id: versions
         run: |
@@ -166,8 +165,7 @@ jobs:
   #
   # The tag is a lightweight tag created by github-actions[bot], so it isn't signed
   # itself. It points at the release PR's merge commit, which GitHub signs when the PR
-  # is merged in the web UI. The local release script (release.sh) still creates signed
-  # annotated tags.
+  # is merged in the web UI.
   release:
     name: GitHub release
     needs: publish
@@ -190,8 +188,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Safe to re-run: skips if the release already exists (for example, created by
-      # release.sh), and refuses to reuse a tag that points at a different commit.
+      # Safe to re-run: skips if the release already exists, and refuses to reuse a tag
+      # that points at a different commit.
       - name: Create tag and GitHub release
         run: |
           tag="v$SDK"
