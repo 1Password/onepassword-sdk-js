@@ -1,6 +1,13 @@
-# 1Password JavaScript SDK v0.5.0
+# 1Password JavaScript SDK v0.6.0
 
 ## NEW
 
+- **1Password Environments management:** You can now create, retrieve, list, rename and delete 1Password Environments, and create, retrieve, list, edit and delete their secrets using the SDK.
 
-- **Workload Identity authentication (public preview):** The SDK can now authenticate using workload identity via 1Password Credential Broker. Provide an `oidcFetcher` and `workloadDetails` to `createClient()` instead of a service account token. Currently available for GitHub Actions only.
+## FIXED
+
+- **Desktop app errors from `createClient()`:** When the SDK can't find or load the 1Password desktop app, `createClient()` now rejects with the real cause, for example "1Password desktop application not found", and doesn't print anything to the console. Before, the SDK logged the error itself and then failed with "Native library is not available.", so apps that caught the error to fall back still showed the SDK's error output.
+
+## DEPRECATED
+
+- **`getVariables()`:** `getVariables()` and its `GetVariablesResponse` and `EnvironmentVariable` types are deprecated. Use `listSecrets()` instead, which accepts an Environment name or ID and returns secrets directly. To include concealed secret values, set `reveal` to `true`. Clients that authenticate with workload identity can't call `listSecrets()` yet, so keep using `getVariables()` with workload identity.
