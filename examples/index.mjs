@@ -233,6 +233,10 @@ if (process.env.OP_ENVIRONMENT_ID) {
   await getEnvironmentVariables(client);
 }
 
+if (process.env.OP_ENVIRONMENTS_EXAMPLE) {
+  await manageEnvironments(client);
+}
+
 async function shareItem(client, vaultId, itemId) {
   // [developer-docs.sdk.js.item-share-get-item]-start
   // Get an item to share
@@ -712,4 +716,148 @@ async function getEnvironmentVariables(client) {
     );
   }
   // [developer-docs.sdk.js.get-environment-variables]-end
+}
+
+async function manageEnvironments(client) {
+  // Use a unique name, so reruns and parallel runs don't collide
+  const suffix = crypto.randomBytes(4).toString("hex");
+  const environmentName = `JS SDK Staging ${suffix}`;
+  const newEnvironmentName = `${environmentName} (US)`;
+
+  const environment = await createEnvironment(client, environmentName);
+  let deleted = false;
+  try {
+    await getEnvironment(client, environmentName);
+    await listEnvironments(client);
+    await editEnvironment(client, environmentName, newEnvironmentName);
+    await createEnvironmentSecret(client, newEnvironmentName);
+    await getEnvironmentSecret(client, newEnvironmentName);
+    await listEnvironmentSecrets(client, newEnvironmentName);
+    await editEnvironmentSecret(client, newEnvironmentName);
+    await deleteEnvironmentSecret(client, newEnvironmentName);
+    await deleteEnvironment(client, newEnvironmentName);
+    deleted = true;
+  } finally {
+    // If a step failed, delete the Environment by its ID
+    if (!deleted) {
+      await client.environments.delete(environment.id);
+    }
+  }
+}
+
+async function createEnvironment(client, environmentName) {
+  // [developer-docs.sdk.js.create-environment]-start
+  // Create an Environment
+  const environment = await client.environments.create(environmentName);
+  console.log(`Created Environment ${environment.name} (${environment.id})`);
+  // [developer-docs.sdk.js.create-environment]-end
+  return environment;
+}
+
+async function getEnvironment(client, environmentName) {
+  // [developer-docs.sdk.js.get-environment]-start
+  // Get an Environment by name or ID
+  const environment = await client.environments.get(environmentName);
+  console.log(
+    `Environment ${environment.name} was last updated at ${environment.updatedAt}`,
+  );
+  // [developer-docs.sdk.js.get-environment]-end
+}
+
+async function listEnvironments(client) {
+  // [developer-docs.sdk.js.list-environments]-start
+  // List all accessible Environments
+  const environments = await client.environments.list();
+  for (const environment of environments) {
+    console.log(`${environment.id}: ${environment.name}`);
+  }
+  // [developer-docs.sdk.js.list-environments]-end
+}
+
+async function editEnvironment(client, environmentName, newEnvironmentName) {
+  // [developer-docs.sdk.js.edit-environment]-start
+  // Edit an Environment's name
+  const environment = await client.environments.edit(
+    environmentName,
+    newEnvironmentName,
+  );
+  console.log(`Environment name is now ${environment.name}`);
+  // [developer-docs.sdk.js.edit-environment]-end
+}
+
+async function deleteEnvironment(client, environmentName) {
+  // [developer-docs.sdk.js.delete-environment]-start
+  // Delete an Environment
+  await client.environments.delete(environmentName);
+  // [developer-docs.sdk.js.delete-environment]-end
+}
+
+async function createEnvironmentSecret(client, environmentName) {
+  // [developer-docs.sdk.js.create-environment-secret]-start
+  // Create a secret in an Environment
+  const secret = await client.environments.createSecret(environmentName, {
+    name: "DB_HOST",
+    value: "localhost",
+    concealed: false,
+  });
+  console.log(`Created secret ${secret.name}`);
+  // [developer-docs.sdk.js.create-environment-secret]-end
+}
+
+async function getEnvironmentSecret(client, environmentName) {
+  // [developer-docs.sdk.js.get-environment-secret]-start
+  // Get a secret from an Environment and reveal its value
+  const secret = await client.environments.getSecret(
+    environmentName,
+    "DB_HOST",
+    true,
+  );
+  console.log(
+    `${secret.name}=${secret.value} (concealed: ${secret.concealed})`,
+  );
+  // [developer-docs.sdk.js.get-environment-secret]-end
+
+  // Get it without revealing the value. A concealed secret's value comes back empty.
+  const unrevealedSecret = await client.environments.getSecret(
+    environmentName,
+    "DB_HOST",
+    false,
+  );
+  console.log(
+    `${unrevealedSecret.name}=${unrevealedSecret.value} (concealed: ${unrevealedSecret.concealed})`,
+  );
+}
+
+async function listEnvironmentSecrets(client, environmentName) {
+  // [developer-docs.sdk.js.list-environment-secrets]-start
+  // List the secrets in an Environment and reveal their values
+  const secrets = await client.environments.listSecrets(environmentName, true);
+  for (const secret of secrets) {
+    console.log(
+      `${secret.name}=${secret.value} (concealed: ${secret.concealed})`,
+    );
+  }
+  // [developer-docs.sdk.js.list-environment-secrets]-end
+}
+
+async function editEnvironmentSecret(client, environmentName) {
+  // [developer-docs.sdk.js.edit-environment-secret]-start
+  // Edit a secret in an Environment
+  const secret = await client.environments.editSecret(
+    environmentName,
+    "DB_HOST",
+    {
+      value: "db.internal.example.com",
+      concealed: true,
+    },
+  );
+  console.log(`Updated secret ${secret.name}`);
+  // [developer-docs.sdk.js.edit-environment-secret]-end
+}
+
+async function deleteEnvironmentSecret(client, environmentName) {
+  // [developer-docs.sdk.js.delete-environment-secret]-start
+  // Delete a secret from an Environment
+  await client.environments.deleteSecret(environmentName, "DB_HOST");
+  // [developer-docs.sdk.js.delete-environment-secret]-end
 }
