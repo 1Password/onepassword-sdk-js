@@ -18,6 +18,16 @@ export interface AddressFieldDetails {
   state: string;
 }
 
+/** A new secret for a 1Password Environment. */
+export interface CreateEnvironmentSecretInput {
+  /** The secret's name. The name must match `[a-zA-Z_][a-zA-Z0-9_]*`. */
+  name: string;
+  /** The secret's value. */
+  value?: string;
+  /** Whether the secret's value is concealed. Defaults to `true`. */
+  concealed?: boolean;
+}
+
 export interface DocumentCreateParams {
   /** The name of the file */
   name: string;
@@ -26,12 +36,46 @@ export interface DocumentCreateParams {
 }
 
 /**
+ * Changes to make to a secret in a 1Password Environment. Anything not set
+ * is left unchanged.
+ */
+export interface EditEnvironmentSecretInput {
+  /** The secret's new name. The name must match `[a-zA-Z_][a-zA-Z0-9_]*`. */
+  name?: string;
+  /** The secret's new value. */
+  value?: string;
+  /** Whether the secret's value is concealed. */
+  concealed?: boolean;
+}
+
+/** A 1Password Environment. */
+export interface Environment {
+  /** The Environment's UUID. */
+  id: string;
+  /** The Environment's name. */
+  name: string;
+  /** The content version number */
+  contentVersion: number;
+  /** The UTC date and time the environment was created */
+  createdAt: Date;
+  /** The UTC date and time the environment was last updated */
+  updatedAt: Date;
+}
+
+/** A single secret from a 1Password Environment. */
+export interface EnvironmentSecret {
+  /** The secret's name. */
+  name: string;
+  /** The secret's value. */
+  value: string;
+  /** Whether the secret's value is concealed. */
+  concealed: boolean;
+}
+
+/**
  * One environment variable resolved by the credential broker.
  *
- * Shared between the Environments API (`GetVariablesResponse`) and the
- * Credentials API (`CredentialResponse::Environment`, gated on
- * `brokered-access`), since both surfaces read from the same credential
- * broker enclave endpoint.
+ * Used by the Environments API (`GetVariablesResponse`).
  */
 export interface EnvironmentVariable {
   /** An environment variable's name */
