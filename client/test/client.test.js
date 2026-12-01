@@ -1,8 +1,31 @@
 const { createClientWithCore } = require("../dist/client_builder.js");
 const { clientAuthConfig, getOsName, VERSION, LANGUAGE, DesktopAuth } = require("../dist/configuration.js");
 const fs = require("fs");
+const os = require("os");
 const { SharedCore } = require("../dist/core.js");
 const { TestCore } = require("./test_core");
+
+// Creates a client on a TestCore and returns each call the SDK made to set it up, with the
+// configuration exactly as serialized for the core.
+const callsToCore = async (config) => {
+  const calls = [];
+  const core = new TestCore();
+  core.initClient = async (serializedConfig) => {
+    calls.push(["initClient", serializedConfig]);
+    return "0";
+  };
+  core.initClientOidc = async (serializedConfig) => {
+    calls.push(["initClientOidc", serializedConfig]);
+    return "0";
+  };
+  const sharedCore = new SharedCore();
+  sharedCore.setInner(core);
+  await createClientWithCore(config, sharedCore);
+  return calls;
+};
+
+// The fields every service account and desktop app configuration ends with, serialized.
+const clientFields = `"programmingLanguage":"JS","sdkVersion":"${VERSION}","integrationName":"test integration","integrationVersion":"v1","requestLibraryName":"Fetch API","requestLibraryVersion":"Fetch API","os":"${getOsName()}","osVersion":"0.0.0","architecture":"${os.arch()}"`;
 
 test("the right configuration is created", () => {
   const config = clientAuthConfig({
@@ -54,6 +77,80 @@ test("createClient throws when oidcFetcher is set without workloadDetails", asyn
       sharedCore,
     ),
   ).rejects.toThrow(/`workloadDetails`/);
+});
+
+test("createClient throws when both auth and oidcFetcher are provided", async () => {
+  await expect(
+    callsToCore({
+      auth: "ops_token",
+      oidcFetcher: async () => "token",
+      workloadDetails: { customerManagedSecret: "ops_secret", workloadUuid: "workload-uuid" },
+      integrationName: "test integration",
+      integrationVersion: "v1",
+    }),
+  ).rejects.toThrow(/not both/);
+});
+
+test("a service account client sends the core its configuration", async () => {
+  expect(
+    await callsToCore({
+      auth: "ops_token",
+      integrationName: "test integration",
+      integrationVersion: "v1",
+    }),
+  ).toEqual([["initClient", `{"serviceAccountToken":"ops_token",${clientFields}}`]]);
+});
+
+test("a desktop app client sends the desktop app its configuration", async () => {
+  const requests = [];
+  // Stand in for the desktop app's shared library.
+  const existsSync = jest.spyOn(fs, "existsSync").mockReturnValue(true);
+  const dlopen = jest.spyOn(process, "dlopen").mockImplementation((module) => {
+    module.exports = {
+      sendMessage: async (message) => {
+        requests.push(JSON.parse(message.toString()));
+        return Buffer.from(JSON.stringify({ success: true, payload: [...Buffer.from("0")] }));
+      },
+    };
+  });
+
+  try {
+    await createClientWithCore(
+      {
+        auth: new DesktopAuth("my-account"),
+        integrationName: "test integration",
+        integrationVersion: "v1",
+      },
+      new SharedCore(),
+    );
+  } finally {
+    existsSync.mockRestore();
+    dlopen.mockRestore();
+  }
+
+  expect(
+    requests.map(({ kind, payload }) => [kind, Buffer.from(payload, "base64").toString()]),
+  ).toEqual([
+    ["init_client", `{"serviceAccountToken":"","accountName":"my-account",${clientFields}}`],
+  ]);
+});
+
+test("a workload identity client sends the core only the workload configuration", async () => {
+  // The core reads a configuration that also has the service account fields as a service
+  // account configuration, and rejects it for having no token.
+  expect(
+    await callsToCore({
+      oidcFetcher: async () => "token",
+      workloadDetails: { customerManagedSecret: "ops_secret", workloadUuid: "workload-uuid" },
+      integrationName: "test integration",
+      integrationVersion: "v1",
+    }),
+  ).toEqual([
+    [
+      "initClientOidc",
+      '{"integrationName":"test integration","integrationVersion":"v1","workloadDetails":{"customerManagedSecret":"ops_secret","workloadUuid":"workload-uuid"}}',
+    ],
+  ]);
 });
 
 test("authenticated client resolves secrets correctly", () => {

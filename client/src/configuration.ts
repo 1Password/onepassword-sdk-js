@@ -58,7 +58,6 @@ export const clientAuthConfig = (
     os: getOsName(),
     osVersion: defaultOsVersion,
     architecture: os.arch(),
-    workloadDetails: userConfig.workloadDetails,
   };
 };
 
