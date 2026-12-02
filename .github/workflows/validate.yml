@@ -33,8 +33,6 @@ jobs:
           node-version: ${{ matrix.node-version }}
 
       - name: Install
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm install
 
       - name: Test
@@ -69,8 +67,6 @@ jobs:
           node-version: 20
 
       - name: Install
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm install
 
       - name: Test
@@ -97,8 +93,6 @@ jobs:
           node-version: 20
 
       - name: Install
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm install
 
       - name: Style
