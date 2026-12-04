@@ -160,7 +160,7 @@ export class SharedLibCore implements Core {
     } else {
       // On failure, convert the error payload to a readable string and throw
       const errorMessage = Array.isArray(response.payload)
-        ? String.fromCharCode(...response.payload)
+        ? Buffer.from(response.payload).toString("utf8")
         : JSON.stringify(response.payload);
 
       throwError(errorMessage);
