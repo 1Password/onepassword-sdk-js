@@ -7,20 +7,36 @@ export class TestCore implements Core {
   constructor() {
     this.id = 0;
   }
-  async initClient(config: ClientAuthConfig): Promise<string> {
+
+  invoke_sync(config: InvokeConfig): string {
+    return JSON.stringify("method " +
+      config.invocation.parameters.name +
+      " with parameters " +
+      JSON.stringify(config.invocation.parameters.parameters))
+  }
+
+  async initClient(config: string): Promise<string> {
     const res = this.id.toString();
     this.id++;
     return res;
   }
 
-  async invoke(config: InvokeConfig): Promise<string> {
-    return JSON.stringify("method " +
-      config.invocation.parameters.name +
-      " called on client " +
-      config.invocation.clientId +
-      " with parameters " +
-      JSON.stringify(config.invocation.parameters.parameters))
+  async initClientOidc(
+    config: string,
+    _fetcher: (audience: string) => Promise<string>,
+  ): Promise<string> {
+    return this.initClient(config);
   }
 
-  async releaseClient(clientId: number) { }
+  async invoke(config: string): Promise<string> {
+    const parsedConfig: InvokeConfig = JSON.parse(config);
+    return JSON.stringify("method " +
+      parsedConfig.invocation.parameters.name +
+      " called on client " +
+      parsedConfig.invocation.clientId +
+      " with parameters " +
+      JSON.stringify(parsedConfig.invocation.parameters.parameters))
+  }
+
+  async releaseClient(clientId: string) { }
 }

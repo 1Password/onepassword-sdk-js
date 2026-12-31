@@ -1,4 +1,18 @@
-import { init_client, invoke, release_client } from "@1password/sdk-core";
+import {
+  init_client,
+  init_client_oidc,
+  invoke,
+  invoke_sync,
+  release_client,
+} from "@1password/sdk-core";
+
+import { ReplacerFunc } from "./types";
+import { DesktopSessionExpiredError, throwError } from "./errors";
+
+// In empirical tests, we determined that maximum message size that can cross the FFI boundary
+// is ~64MB. Past this limit, the wasm-bingen FFI will throw an error and the program will crash.
+// We set the limit to 50MB to be safe, to be reconsidered upon further testing.
+const messageLimit = 50 * 1024 * 1024;
 
 /**
  *  Exposes the SDK core to the host JS SDK.
@@ -7,22 +21,28 @@ export interface Core {
   /**
    *  Allocates a new authenticated client and returns its id.
    */
-  initClient(config: ClientAuthConfig): Promise<string>;
+  initClient(config: string): Promise<string>;
   /**
-   *  Calls business logic from a given client and returns the result.
+   *  Allocates a new authenticated client using an OIDC token fetcher and returns its id.
    */
-  invoke(config: InvokeConfig): Promise<string>;
+  initClientOidc(
+    config: string,
+    fetcher: (audience: string) => Promise<string>,
+  ): Promise<string>;
+  /**
+   *  Calls async business logic from a given client and returns the result.
+   */
+  invoke(config: string): Promise<string>;
   /**
    *  Deallocates memory held by the given client in the SDK core when it goes out of scope.
    */
-  releaseClient(clientId: number): void;
+  releaseClient(clientId: string): void;
 }
 
 /**
  *  Wraps configuration information needed to allocate and authenticate a client instance and sends it to the SDK core.
  */
 export interface ClientAuthConfig {
-  serviceAccountToken: string;
   programmingLanguage: string;
   sdkVersion: string;
   integrationName: string;
@@ -32,6 +52,27 @@ export interface ClientAuthConfig {
   os: string;
   osVersion: string;
   architecture: string;
+
+  serviceAccountToken?: string; // only used when service account token auth is selected
+  accountName?: string; // only used when desktop auth is selected
+}
+
+/**
+ *  Wraps the configuration sent to the SDK core to allocate a client that authenticates with workload identity (OIDC).
+ *  It has no service account fields: the SDK core reads a configuration that has them as a service account configuration.
+ */
+export interface WorkloadAuthConfig {
+  integrationName: string;
+  integrationVersion: string;
+  workloadDetails: WorkloadDetails;
+}
+
+/**
+ *  Contains workload authentication details for OIDC-based workload identity.
+ */
+export interface WorkloadDetails {
+  customerManagedSecret: string;
+  workloadUuid: string;
 }
 
 /**
@@ -55,7 +96,6 @@ interface Invocation {
 
   parameters: Parameters;
 }
-
 export interface Parameters {
   /**
    *  Functionality name
@@ -67,30 +107,121 @@ export interface Parameters {
   parameters: { [key: string]: unknown };
 }
 
+export class WasmCore implements Core {
+  public async initClient(config: string): Promise<string> {
+    try {
+      return await init_client(config);
+    } catch (e) {
+      throwError(e as string);
+    }
+  }
+
+  public async initClientOidc(
+    config: string,
+    fetcher: (audience: string) => Promise<string>,
+  ): Promise<string> {
+    try {
+      return await init_client_oidc(config, fetcher);
+    } catch (e) {
+      throwError(e as string);
+    }
+  }
+
+  public async invoke(config: string): Promise<string> {
+    try {
+      return await invoke(config);
+    } catch (e) {
+      throwError(e as string);
+    }
+  }
+
+  public releaseClient(clientId: string): void {
+    try {
+      release_client(clientId);
+    } catch (e) {
+      console.warn("failed to release client:", e);
+    }
+  }
+}
+
 /**
  *  An implementation of the `Core` interface that shares resources across all clients.
  */
-export class SharedCore implements Core {
+export class SharedCore {
+  private inner: Core;
+
+  public constructor() {
+    this.inner = new WasmCore();
+  }
+
+  public setInner(core: Core) {
+    this.inner = core;
+  }
+
   public async initClient(config: ClientAuthConfig): Promise<string> {
     const serializedConfig = JSON.stringify(config);
-    return init_client(serializedConfig);
+    return this.inner.initClient(serializedConfig);
+  }
+
+  public async initClientOidc(
+    config: WorkloadAuthConfig,
+    fetcher: (audience: string) => Promise<string>,
+  ): Promise<string> {
+    const serializedConfig = JSON.stringify(config);
+    return this.inner.initClientOidc(serializedConfig, fetcher);
   }
 
   public async invoke(config: InvokeConfig): Promise<string> {
-    const serializedConfig = JSON.stringify(config);
-    return invoke(serializedConfig);
+    const serializedConfig = JSON.stringify(config, ReplacerFunc);
+    // Encoding to bytes as JS uses UTF-16 under the hood, but the messages
+    // that are sent across the FFI boundary are encoded in UTF-8.
+    if (new TextEncoder().encode(serializedConfig).length > messageLimit) {
+      throwError(
+        `message size exceeds the limit of ${messageLimit} bytes, please contact 1Password at support@1password.com or https://developer.1password.com/joinslack if you need help."`,
+      );
+    }
+    return this.inner.invoke(serializedConfig);
+  }
+
+  public invoke_sync(config: InvokeConfig): string {
+    const serializedConfig = JSON.stringify(config, ReplacerFunc);
+    // Encoding to bytes as JS uses UTF-16 under the hood, but the messages
+    // that are sent across the FFI boundary are encoded in UTF-8.
+    if (new TextEncoder().encode(serializedConfig).length > messageLimit) {
+      throwError(
+        `message size exceeds the limit of ${messageLimit} bytes, please contact 1Password at support@1password.com or https://developer.1password.com/joinslack if you need help.`,
+      );
+    }
+    return invoke_sync(serializedConfig);
   }
 
   public releaseClient(clientId: number): void {
     const serializedId = JSON.stringify(clientId);
-    release_client(serializedId);
+    this.inner.releaseClient(serializedId);
   }
 }
 
 /**
  *  Represents the client instance on which a call is made.
  */
-export interface InnerClient {
-  id: number;
-  core: Core;
+export class InnerClient {
+  public constructor(
+    public id: number,
+    public readonly core: SharedCore,
+    public config: ClientAuthConfig,
+  ) {}
+
+  public async invoke(config: InvokeConfig): Promise<string> {
+    try {
+      return await this.core.invoke(config);
+    } catch (err: unknown) {
+      if (err instanceof DesktopSessionExpiredError) {
+        const newId = await this.core.initClient(this.config);
+        this.id = parseInt(newId, 10);
+        config.invocation.clientId = this.id;
+        return await this.core.invoke(config);
+      }
+      throw err;
+    }
+  }
 }

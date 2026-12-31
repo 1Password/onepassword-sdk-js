@@ -4,53 +4,99 @@ on:
   push:
     paths-ignore:
       - '**.md'
+permissions:
+  contents: read
+
 jobs:
 
   test:
     name: Test
     strategy:
+      max-parallel: 2
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        # actively maintained versions at the time of writing (Oct 4th, 2024) 
+        # actively maintained versions at the time of writing (Oct 4th, 2024)
         # https://nodejs.org/en/about/previous-releases
         node-version: ['18.x', '20.x', '22.x', 'latest']
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@b09bb98e06d4d774595224525879c09bc6e98c40 # v2.20.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ matrix.node-version }}
 
       - name: Install
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm install
 
       - name: Test
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
         run: npm test
-  
-  lint:
-    name: Lint
+
+      - name: Run esm-example
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '18.x'
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.EXAMPLE_TESTS_OP_SERVICE_ACCOUNT_TOKEN }}
+          OP_VAULT_ID: ${{ secrets.EXAMPLE_TESTS_OP_VAULT_ID }}
+        run: npm run esm-example
+
+  test-workload-identity:
+    name: Test workload identity
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
     steps:
-      - uses: actions/checkout@v3
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@b09bb98e06d4d774595224525879c09bc6e98c40 # v2.20.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 20
 
       - name: Install
+        run: npm install
+
+      - name: Test
         env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          OP_WORKLOAD_ID: ${{ secrets.OP_WORKLOAD_ID }}
+          OP_ENVIRONMENT_ID: ${{ secrets.OP_ENVIRONMENT_ID }}
+          OP_INTEGRATION_KEY: ${{ secrets.OP_INTEGRATION_KEY }}
+        run: npm test --workspace client -- workload_identity
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@b09bb98e06d4d774595224525879c09bc6e98c40 # v2.20.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 20
+
+      - name: Install
         run: npm install
 
       - name: Style
         run: npm run prettier
-      
+
       - name: Lint
         run: npm run eslint

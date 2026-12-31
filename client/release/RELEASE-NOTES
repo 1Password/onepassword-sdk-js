@@ -1,7 +1,13 @@
-This is the v0 release of the 1Password JavaScript SDK.
+# 1Password JavaScript SDK v0.6.0
 
-The 1Password JavaScript SDK allows you to build secrets management integrations that can programmatically access secrets stored in 1Password. With this SDK, you can:
+## NEW
 
-- [Securely load secrets](https://developer.1password.com/docs/sdks/load-secrets/) from 1Password into your code with secret references.
-- [Read, write, and update secrets](https://developer.1password.com/docs/sdks/manage-items/) stored in 1Password, including passwords, API keys, and one-time passwords.
-- [List items and vaults](https://developer.1password.com/docs/sdks/list-vaults-items/) in a 1Password account.
+- **1Password Environments management:** You can now create, get, list, edit and delete 1Password Environments and their secrets using the SDK.
+
+## FIXED
+
+- **Desktop app errors from `createClient()`:** When the SDK can't find or load the 1Password desktop app, `createClient()` now rejects with the real cause, for example "1Password desktop application not found", and doesn't print anything to the console. Before, the SDK logged the error itself and then failed with "Native library is not available.", so apps that caught the error to fall back still showed the SDK's error output.
+
+## DEPRECATED
+
+- **`getVariables()`:** `getVariables()` and its `GetVariablesResponse` and `EnvironmentVariable` types are deprecated. Use `listSecrets()` instead, which accepts an Environment name or ID and returns secrets directly. To include concealed secret values, set `reveal` to `true`. Clients that authenticate with workload identity can't call `listSecrets()` yet, so keep using `getVariables()` with workload identity.
