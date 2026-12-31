@@ -134,6 +134,12 @@ Inside `createClient()`, set `integrationName` to the name of your application a
 
 1Password SDKs are in active development. We're keen to hear what you'd like to see next. Let us know by [upvoting](https://github.com/1Password/onepassword-sdk-js/issues) or [filing](https://github.com/1Password/onepassword-sdk-js/issues/new/choose) an issue.
 
+### Supported runtimes and bundlers
+
+The 1Password JavaScript SDK supports Node.js. It doesn't support running in a browser.
+
+The SDK expects to find `core_bg.wasm` in the same directory as its JavaScript loader. If you bundle the SDK with Webpack for Node.js, you may need to copy `core_bg.wasm` next to the generated bundle. We don't currently test bundled applications in CI.
+
 ### Item management
 
 **Operations:**
